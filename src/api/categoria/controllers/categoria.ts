@@ -13,6 +13,16 @@ import {
 const UID = 'api::categoria.categoria';
 const PRODUCT_UID = 'api::producto.producto';
 
+function validateActiveCategoryIcon(data: Record<string, any>, current?: Record<string, any>) {
+  const active = data.activo ?? current?.activo ?? true;
+  if (!active) return;
+  const iconName = data.icono !== undefined ? data.icono : current?.icono;
+  const iconImage = data.iconoImagen !== undefined ? data.iconoImagen : current?.iconoImagen;
+  if (!(typeof iconName === 'string' && iconName.trim()) && !iconImage) {
+    throw new Error('Las categorías activas deben tener un ícono seleccionado o una imagen.');
+  }
+}
+
 function populateCategoryImage(ctx: any) {
   const requested = ctx.query.populate;
   if (requested === '*') return;
@@ -93,6 +103,7 @@ export default factories.createCoreController(UID, () => ({
     const data = (input.data && typeof input.data === 'object' ? input.data : input) as Record<string, unknown>;
     try {
       validateName(data);
+      validateActiveCategoryIcon(data);
       const document = await (getStrapi() as any).documents(UID).create({ data, status: 'draft' });
       ctx.created({ data: document });
     } catch (error) {
@@ -105,12 +116,21 @@ export default factories.createCoreController(UID, () => ({
     const data = (input.data && typeof input.data === 'object' ? input.data : input) as Record<string, unknown>;
     try {
       if (data.nombre !== undefined) validateName(data);
-      const document = await (getStrapi() as any).documents(UID).update({
+      const documents = (getStrapi() as any).documents(UID);
+      const status = ctx.query.publishAfterSave === 'true' ? 'draft' : parseStatus(ctx.query);
+      const current = await documents.findOne({ documentId: ctx.params.documentId, status, populate: ['iconoImagen'] });
+      if (!current) return ctx.notFound('Categoría no encontrada.');
+      validateActiveCategoryIcon(data, current);
+      let document = await documents.update({
         documentId: ctx.params.documentId,
         data,
-        status: 'draft',
+        status,
       });
       if (!document) return ctx.notFound('Categoría no encontrada.');
+      if (ctx.query.publishAfterSave === 'true') {
+        document = await documents.publish({ documentId: ctx.params.documentId });
+        if (!document) return ctx.notFound('Categoría no encontrada.');
+      }
       ctx.body = { data: document };
     } catch (error) {
       return ctx.badRequest((error as Error).message);
