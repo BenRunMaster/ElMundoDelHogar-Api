@@ -910,13 +910,13 @@ export interface ApiSucursalSucursal extends Struct.CollectionTypeSchema {
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     diasAtencion: Schema.Attribute.String &
-      Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 120;
       }>;
     direccion: Schema.Attribute.Text & Schema.Attribute.Required;
-    horaApertura: Schema.Attribute.Time & Schema.Attribute.Required;
-    horaCierre: Schema.Attribute.Time & Schema.Attribute.Required;
+    horaApertura: Schema.Attribute.Time;
+    horaCierre: Schema.Attribute.Time;
+    imagen: Schema.Attribute.Media<'images'>;
     latitud: Schema.Attribute.Decimal &
       Schema.Attribute.SetMinMax<
         {
@@ -945,6 +945,14 @@ export interface ApiSucursalSucursal extends Struct.CollectionTypeSchema {
         maxLength: 160;
         minLength: 2;
       }>;
+    orden: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
     publishedAt: Schema.Attribute.DateTime;
     telefono: Schema.Attribute.String &
       Schema.Attribute.Required &

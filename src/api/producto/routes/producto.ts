@@ -54,6 +54,12 @@ export default {
       config: secure('adminDelete'),
     },
     {
+      method: 'PUT',
+      path: '/admin/productos/:documentId/activo',
+      handler: 'producto.adminSetActive',
+      config: secure('adminSetActive'),
+    },
+    {
       method: 'POST',
       path: '/admin/productos/:documentId/publicar',
       handler: 'producto.adminPublish',

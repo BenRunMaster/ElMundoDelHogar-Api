@@ -17,6 +17,7 @@ async function ensurePanelRoles(strapi: Core.Strapi) {
   const roleQuery = strapi.db.query('plugin::users-permissions.role');
   const permissionQuery = strapi.db.query('plugin::users-permissions.permission');
   const selfServiceActions = [
+    'api::usuario.usuario.me',
     'plugin::users-permissions.user.me',
     'plugin::users-permissions.auth.changePassword',
     'plugin::users-permissions.auth.logout',
@@ -35,6 +36,7 @@ async function ensurePanelRoles(strapi: Core.Strapi) {
     'api::producto.producto.adminUploadMedia',
     'api::producto.producto.adminUpdate',
     'api::producto.producto.adminDelete',
+    'api::producto.producto.adminSetActive',
     'api::producto.producto.adminPublish',
     'api::producto.producto.adminUnpublish',
     'api::categoria.categoria.adminFind',
@@ -72,6 +74,7 @@ async function ensurePanelRoles(strapi: Core.Strapi) {
     'api::sucursal.sucursal.adminFind',
     'api::sucursal.sucursal.adminFindOne',
     'api::sucursal.sucursal.adminCreate',
+    'api::sucursal.sucursal.adminUploadMedia',
     'api::sucursal.sucursal.adminUpdate',
     'api::sucursal.sucursal.adminDelete',
     'api::sucursal.sucursal.adminPublish',
@@ -135,6 +138,8 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
     const advanced = (await pluginStore.get({ key: 'advanced' })) ?? {};
+    const resetPasswordUrl = process.env.PANEL_RESET_PASSWORD_URL
+      || (process.env.NODE_ENV === 'production' ? undefined : 'http://localhost:3000/panel/restablecer-contrasena');
 
     // Panel users are provisioned by an authorized administrator, never through
     // the public self-registration endpoint.
@@ -144,8 +149,8 @@ export default {
         ...advanced,
         allow_register: false,
         default_role: 'panel-editor',
-        ...(process.env.PANEL_RESET_PASSWORD_URL
-          ? { email_reset_password: process.env.PANEL_RESET_PASSWORD_URL }
+        ...(resetPasswordUrl
+          ? { email_reset_password: resetPasswordUrl }
           : {}),
       },
     });

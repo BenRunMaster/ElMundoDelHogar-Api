@@ -11,6 +11,7 @@
     "develop": "strapi develop",
     "seed:examples": "node scripts/seed-examples.mjs",
     "verify:catalog": "node scripts/verify-catalog.mjs",
+    "seed:branches": "node scripts/import-branches.mjs",
     "start": "strapi start",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",

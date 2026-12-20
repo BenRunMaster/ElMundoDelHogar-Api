@@ -59,7 +59,36 @@ Cada producto tiene una categoría y una marca. `galeria` admite hasta cuatro im
 
 El contenido administrable vive en Strapi y PostgreSQL. El producto es el registro central del catálogo; categoría y marca son relaciones requeridas. Las características son componentes repetibles que conservan el orden configurado. Las imágenes se administran desde el Media Library nativo de Strapi.
 
-También están disponibles los modelos **Promoción** (`titulo`, `descripcion`, `tipo`, `valor`, `imagen`, `fechaInicio`, `fechaFin`, `activo`), **Banner** (`titulo`, `descripcion`, `imagen`, `enlaceDestino`, `ordenVisualizacion`, `activo`) y **Sucursal** (`nombre`, `ciudad`, `telefono`, `direccion`, `diasAtencion`, `horaApertura`, `horaCierre`, `latitud`, `longitud`, `activo`). Los tipos de promoción son `descuento`, `dos-por-uno`, `envio-gratis` y `especial`; el valor del descuento porcentual admite de 0 a 100, sin incluir 0. Los tres modelos usan Draft & Publish. Solo contenido publicado y activo aparece públicamente. Las promociones se muestran solo durante su vigencia en la zona horaria de El Salvador.
+También están disponibles los modelos **Promoción** (`titulo`, `descripcion`, `tipo`, `valor`, `imagen`, `fechaInicio`, `fechaFin`, `activo`), **Banner** (`titulo`, `descripcion`, `imagen`, `enlaceDestino`, `ordenVisualizacion`, `activo`) y **Sucursal** (`nombre`, `ciudad`, `telefono`, `direccion`, `diasAtencion`, `horaApertura`, `horaCierre`, `orden`, `imagen`, `latitud`, `longitud`, `activo`). Los tipos de promoción son `descuento`, `dos-por-uno`, `envio-gratis` y `especial`; el valor del descuento porcentual admite de 0 a 100, sin incluir 0. Los tres modelos usan Draft & Publish. Solo contenido publicado y activo aparece públicamente. Las promociones se muestran solo durante su vigencia en la zona horaria de El Salvador.
+
+## Importar datos reales del catálogo
+
+El importador carga categorías, marcas y productos desde tres arreglos JSON, resuelve las relaciones por nombre y publica los registros en Strapi. Es idempotente por nombre de categoría, nombre de marca y `codigoInterno`: se puede volver a ejecutar para actualizar los mismos registros sin duplicarlos. No elimina otros contenidos que ya existan.
+
+Dejá PostgreSQL encendido y detené Strapi si lo tenés corriendo. Desde la raíz del repositorio, ejecutá el comando con las rutas a tus archivos:
+
+```powershell
+node scripts/import-catalog-json.mjs `
+  'C:\Users\TU_USUARIO\Downloads\categorias.json' `
+  'C:\Users\TU_USUARIO\Downloads\marcas.json' `
+  'C:\Users\TU_USUARIO\Downloads\productos.json'
+```
+
+Los JSON recibidos contienen 56 categorías (26 activas), 62 marcas (28 activas) y 529 productos (63 activos y 8 destacados). Todos los productos tienen `mostrarPrecio=false`; por eso la API omite `precio`, incluso en los seis registros que sí incluyen un importe. Strapi publica las entradas, mientras que `activo` decide cuáles son visibles en el catálogo público. Las imágenes no se importan con estos archivos: se cargarán y asociarán después usando `codigoInterno`.
+
+Al terminar, iniciá el CMS de nuevo con `npm run develop`. Podés comprobar el catálogo público en `GET /api/productos?populate[categoria]=true&populate[marca]=true`; la respuesta debe incluir únicamente los 63 productos activos. El importador muestra los totales procesados y valida relaciones, códigos duplicados y valores de disponibilidad antes de conectarse a la base.
+
+### Cargar imágenes por código de producto
+
+El importador de imágenes espera una carpeta con archivos JPG nombrados con el código interno; los sufijos `-2`, `-3`, etc. se interpretan como imágenes adicionales, salvo que el nombre completo ya sea un código de producto registrado. Extraé el ZIP y ejecutá:
+
+```powershell
+$destino = Join-Path $PWD '.tmp\imagenes-productos'
+Expand-Archive -LiteralPath 'C:\Users\TU_USUARIO\Downloads\productos.zip' -DestinationPath $destino -Force
+node scripts/import-product-images.mjs (Join-Path $destino 'productos')
+```
+
+El proceso sube las imágenes a la Media Library, usa el nombre del producto como texto alternativo, actualiza las relaciones y se puede repetir sin volver a subir archivos que ya existan con el mismo nombre. Para los productos actuales asoció 63 imágenes principales y tres de galería.
 
 ## Datos de ejemplo y comprobación
 
@@ -302,11 +331,11 @@ POST   /api/admin/sucursales/:documentId/publicar
 POST   /api/admin/sucursales/:documentId/despublicar
 ```
 
-Las rutas `POST /api/admin/promociones/media` y `POST /api/admin/banners/media` aceptan una imagen (`multipart/form-data`, campo `files`, máximo 10 MB). El banner exige imagen, destino y orden; el destino debe ser una ruta local o una URL HTTP/HTTPS. Las promociones requieren fechas `YYYY-MM-DD`, no permiten fin anterior al inicio y limitan el descuento porcentual a 100. Las sucursales requieren ciudad, teléfono, dirección, días y horas de atención. Las rutas del API aceptan horas `HH:mm` o `HH:mm:ss` y las normalizan al formato de almacenamiento de Strapi. Latitud y longitud son opcionales pero deben enviarse juntas.
+Las rutas `POST /api/admin/promociones/media`, `POST /api/admin/banners/media` y `POST /api/admin/sucursales/media` aceptan una imagen (`multipart/form-data`, campo `files`, máximo 10 MB). Para una sucursal, asociá el `id` del medio devuelto en el campo `imagen` al crear o actualizar: `POST /api/admin/sucursales` o `PUT /api/admin/sucursales/:documentId`, con cuerpo `{ "data": { "imagen": 123 } }`. Estas rutas requieren autenticación y permiso del módulo correspondiente. El banner exige imagen, destino y orden; el destino debe ser una ruta local o una URL HTTP/HTTPS. Las promociones requieren fechas `YYYY-MM-DD`, no permiten fin anterior al inicio y limitan el descuento porcentual a 100. Las sucursales requieren ciudad, teléfono y dirección; días y horas de atención son opcionales. Las rutas del API aceptan horas `HH:mm` o `HH:mm:ss` y las normalizan al formato de almacenamiento de Strapi. Latitud y longitud son opcionales pero deben enviarse juntas.
 
 ## Alcance actual y siguiente pendiente
 
-Incluye el CMS Strapi nativo, APIs publicas del catalogo y de inicio, CRUD interno de productos, categorias, marcas, promociones, banners y sucursales; gestion de usuarios y de informacion institucional; recepcion de mensajes de contacto; resumen del dashboard y actividad administrativa. No incluye el frontend Next.js, envio de mensajes de contacto por correo, notificaciones ni dashboard visual personalizado. Quedan pendientes la integracion desde Next.js y probar recuperacion de contrasena con el proveedor SMTP configurado.
+Incluye el CMS Strapi nativo, APIs publicas del catalogo y de inicio, CRUD interno de productos, categorias, marcas, promociones, banners y sucursales; gestion de usuarios y de informacion institucional; recepcion de mensajes de contacto por correo; resumen del dashboard y actividad administrativa. No incluye el frontend Next.js, notificaciones ni dashboard visual personalizado. Queda pendiente probar en produccion la entrega de correo con el proveedor SMTP autorizado.
 
 ## Información del negocio y contacto
 
@@ -318,7 +347,7 @@ GET /api/negocio
 
 Incluye `nombre`, `eslogan`, `descripcion`, `logo`, `telefono`, `correoContacto`, `direccion`, `horarioAtencion`, `whatsapp`, `redesSociales`, `textoPrincipal`, `textoSecundario` e `imagenInstitucional`. Los medios y redes sociales se obtienen poblados. Para administración, `GET /api/admin/negocio` lee el borrador, `PUT /api/admin/negocio` crea o actualiza el borrador y `POST /api/admin/negocio/publicar` lo publica. La carga de los dos medios usa `POST /api/admin/negocio/media` (`multipart/form-data`, campo `files`, hasta dos imágenes de 10 MB). Todas estas rutas requieren autenticación y permiso `informacionNegocio`.
 
-El formulario público de contacto valida nombre, correo y mensaje, registra la solicitud y devuelve `202 Accepted`. Se puede enviar JSON así:
+El formulario público de contacto valida nombre, correo y mensaje, guarda la solicitud y la envía al `correoContacto` publicado en la información del negocio. Si no hay un negocio publicado, utiliza `CONTACT_INBOX_EMAIL`. Devuelve `202 Accepted` solo si el correo se envía correctamente; si falla SMTP, devuelve `503` y conserva el mensaje para que el equipo pueda recuperarlo desde el panel. El correo del visitante se usa como `Reply-To` para responder directamente. Se puede enviar JSON así:
 
 ```powershell
 $api = 'http://localhost:1337/api'
@@ -326,7 +355,7 @@ $mensaje = @{ nombre = 'Ana López'; correo = 'ana@example.com'; mensaje = 'Quie
 Invoke-RestMethod -Method Post -Uri "$api/contacto" -ContentType 'application/json' -Body $mensaje
 ```
 
-Se limita a cinco solicitudes por minuto por dirección IP en cada instancia y se incluye un campo trampa `website` para bots; un valor no vacío se descarta con respuesta genérica. Los mensajes se guardan con estado `nuevo`, sin exponerlos públicamente. Usuarios con permiso `informacionNegocio` pueden consultarlos mediante `GET /api/admin/contactos?q=ana&estado=nuevo&page=1&pageSize=20` y cambiar su estado con `PUT /api/admin/contactos/:id` enviando `{ "estado": "en-proceso" }` o `resuelto`. El límite actual es en memoria por proceso, por lo que en despliegues con varias instancias deberá reemplazarse por un limitador compartido. El envío por correo y las notificaciones no están configurados en esta entrega.
+Se limita a cinco solicitudes por minuto por dirección IP en cada instancia y se incluye un campo trampa `website` para bots; un valor no vacío se descarta con respuesta genérica. Los mensajes se guardan con estado `nuevo`, sin exponerlos públicamente. Usuarios con permiso `informacionNegocio` pueden consultarlos mediante `GET /api/admin/contactos?q=ana&estado=nuevo&page=1&pageSize=20` y cambiar su estado con `PUT /api/admin/contactos/:id` enviando `{ "estado": "en-proceso" }` o `resuelto`. El límite actual es en memoria por proceso, por lo que en despliegues con varias instancias deberá reemplazarse por un limitador compartido. Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_IGNORE_TLS`, `SMTP_USERNAME` y `SMTP_PASSWORD` para el proveedor de correo; `CONTACT_INBOX_EMAIL` es el destino alternativo si aún no hay un correo de contacto publicado.
 
 ## Dashboard y actividad administrativa
 
@@ -357,3 +386,12 @@ Invoke-RestMethod -Uri "$api/actividad?page=1&pageSize=10&modulo=productos" -Hea
 El listado interno de usuarios devuelve `ultimoAcceso` en ISO 8601; se actualiza solo cuando el login `POST /api/auth/local` responde correctamente. Strapi usa el proveedor Nodemailer. En desarrollo, configura Mailpit en `localhost:1025` (la interfaz web suele estar en `http://localhost:8025`) o completa `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_IGNORE_TLS`, `SMTP_USERNAME` y `SMTP_PASSWORD` en `.env`. En produccion usa credenciales SMTP del proveedor autorizado; nunca las guardes en archivos versionados. `EMAIL_DEFAULT_FROM` y `EMAIL_DEFAULT_REPLY_TO` definen remitente y respuestas.
 
 El endpoint `POST /api/auth/forgot-password` responde de forma generica para no revelar si la cuenta existe. Para comprobar el envio real, hace falta que el servidor SMTP este activo y que la cuenta interna de prueba pueda recibir el correo. El token de recuperacion se usa luego en `POST /api/auth/reset-password`.
+## Carga inicial de sucursales
+
+Las cinco sucursales con sus fotos se cargan en el orden acordado mediante:
+
+```powershell
+npm run seed:branches
+```
+
+El proceso reutiliza registros y archivos existentes, publica las sucursales activas y las ordena con el campo `orden`. Las fotos fuente están en `data/sucursales/`. Los horarios y coordenadas quedan vacíos hasta que la tienda los confirme. La consulta pública devuelve la foto con `populate[imagen]=true`.

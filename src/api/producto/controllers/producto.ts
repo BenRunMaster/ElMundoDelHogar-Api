@@ -28,6 +28,28 @@ function removeInternalFields(data: any, requested: Set<string> | undefined, int
   }
 }
 
+function validateProductTextLimits(data: Record<string, any>) {
+  if (data.descripcion !== undefined) {
+    const description = typeof data.descripcion === 'string'
+      ? data.descripcion
+      : Array.isArray(data.descripcion)
+        ? data.descripcion.flatMap((block: any) => block?.children ?? []).map((child: any) => child?.text ?? '').join('')
+        : '';
+    if (description.length > 2000) throw new Error('La descripción admite hasta 2,000 caracteres.');
+  }
+  if (data.caracteristicas !== undefined) {
+    if (!Array.isArray(data.caracteristicas)) throw new Error('Las características deben enviarse en una lista.');
+    for (const [index, feature] of data.caracteristicas.entries()) {
+      if (typeof feature?.nombre !== 'string' || !feature.nombre.trim() || feature.nombre.length > 80) {
+        throw new Error(`El nombre de la característica ${index + 1} es obligatorio y admite hasta 80 caracteres.`);
+      }
+      if (typeof feature?.valor !== 'string' || !feature.valor.trim() || feature.valor.length > 160) {
+        throw new Error(`El valor de la característica ${index + 1} es obligatorio y admite hasta 160 caracteres.`);
+      }
+    }
+  }
+}
+
 function requestedRelationFields(populate: any): string[] {
   if (populate === '*') return ['categoria', 'marca'];
   if (typeof populate === 'string') return ['categoria', 'marca'].filter((field) => populate === field);
@@ -157,6 +179,15 @@ export default factories.createCoreController(UID, () => ({
         ctx.query,
         ['categoria', 'marca', 'imagenPrincipal', 'galeria', 'caracteristicas'],
       );
+      const documents = (getStrapi() as any).documents(UID);
+      await Promise.all((response.data ?? []).map(async (product: any) => {
+        const published = await documents.findOne({
+          documentId: product.documentId,
+          status: 'published',
+          fields: ['activo'],
+        });
+        product.visiblePublico = published?.activo === true;
+      }));
       ctx.body = response;
     } catch (error) {
       return ctx.badRequest((error as Error).message);
@@ -182,6 +213,7 @@ export default factories.createCoreController(UID, () => ({
     const data = (input.data && typeof input.data === 'object' ? input.data : input) as Record<string, unknown>;
     try {
       validateName(data);
+      validateProductTextLimits(data);
       if (typeof data.codigoInterno !== 'string' || data.codigoInterno.trim().length < 2) {
         return ctx.badRequest('codigoInterno es obligatorio y debe tener al menos 2 caracteres.');
       }
@@ -200,6 +232,7 @@ export default factories.createCoreController(UID, () => ({
     const data = (input.data && typeof input.data === 'object' ? input.data : input) as Record<string, unknown>;
     try {
       if (data.nombre !== undefined) validateName(data);
+      validateProductTextLimits(data);
       if (data.codigoInterno !== undefined) {
         if (typeof data.codigoInterno !== 'string' || data.codigoInterno.trim().length < 2) {
           return ctx.badRequest('codigoInterno debe tener al menos 2 caracteres.');
@@ -214,7 +247,7 @@ export default factories.createCoreController(UID, () => ({
       const document = await (getStrapi() as any).documents(UID).update({
         documentId: ctx.params.documentId,
         data,
-        status: 'draft',
+        status: parseStatus(ctx.query),
       });
       if (!document) return ctx.notFound('Producto no encontrado.');
       ctx.body = { data: document };
@@ -224,10 +257,30 @@ export default factories.createCoreController(UID, () => ({
   },
 
   async adminDelete(ctx: any) {
-    const document = await (getStrapi() as any).documents(UID).findOne({ documentId: ctx.params.documentId, status: 'draft' });
+    const document = await (getStrapi() as any).documents(UID).findOne({ documentId: ctx.params.documentId });
     if (!document) return ctx.notFound('Producto no encontrado.');
     const deleted = await (getStrapi() as any).documents(UID).delete({ documentId: ctx.params.documentId });
     ctx.body = { data: deleted };
+  },
+
+  async adminSetActive(ctx: any) {
+    const activo = ctx.request.body?.activo;
+    if (typeof activo !== 'boolean') return ctx.badRequest('activo debe ser verdadero o falso.');
+    const documents = (getStrapi() as any).documents(UID);
+    const draft = await documents.findOne({ documentId: ctx.params.documentId, status: 'draft' });
+    if (!draft) return ctx.notFound('Producto no encontrado.');
+
+    try {
+      // Publishing the active flag makes it affect public catalog queries immediately.
+      const document = await documents.update({
+        documentId: ctx.params.documentId,
+        data: { activo },
+        status: 'published',
+      });
+      ctx.body = { data: document };
+    } catch (error) {
+      return ctx.badRequest((error as Error).message);
+    }
   },
 
   async adminPublish(ctx: any) {

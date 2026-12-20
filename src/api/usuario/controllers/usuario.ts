@@ -105,6 +105,33 @@ function getUserService(strapi: Core.Strapi) {
 }
 
 export default {
+  async me(ctx: AdminUsersContext) {
+    const strapi = (globalThis as typeof globalThis & { strapi: Core.Strapi }).strapi;
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.forbidden('Se requiere una sesión válida.');
+
+    const user = await strapi.db.query(USER_UID).findOne({
+      where: { id: userId, blocked: false },
+      select: ['id', 'username', 'nombreCompleto', 'email', 'permisos'],
+      populate: { role: { select: ['name', 'type'] } },
+    }) as UserRecord | null;
+    if (!user || !user.role || !ROLE_TYPES.includes(user.role.type)) {
+      return ctx.forbidden('La cuenta no tiene un rol habilitado para el panel.');
+    }
+
+    ctx.body = {
+      data: {
+        id: user.id,
+        nombre: user.nombreCompleto || user.username,
+        correo: user.email,
+        rol: user.role.type,
+        permisos: Object.fromEntries(
+          MODULES.map((module) => [module, user.role?.type === 'panel-admin' || user.permisos?.[module] === true]),
+        ),
+      },
+    };
+  },
+
   async find(ctx: AdminUsersContext) {
     const strapi = (globalThis as typeof globalThis & { strapi: Core.Strapi }).strapi;
     const query = ctx.query;

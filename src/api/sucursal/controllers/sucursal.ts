@@ -6,6 +6,7 @@ import {
   makeSearchFilters,
   parseQueryBoolean,
   parseStatus,
+  uploadCatalogImages,
 } from '../../../utils/catalog-admin';
 import { unwrapData, validateBranch } from '../../../utils/business-content';
 
@@ -25,7 +26,8 @@ export default factories.createCoreController(UID, () => ({
     filters.push({ activo: { $eq: true } });
     ctx.query.status = 'published';
     ctx.query.filters = combineFilters(filters);
-    ctx.query.sort = 'nombre:asc';
+    ctx.query.sort = ['orden:asc', 'nombre:asc'];
+    ctx.query.populate = { ...(ctx.query.populate as Record<string, unknown> || {}), imagen: true };
     return super.find(ctx);
   },
 
@@ -38,7 +40,7 @@ export default factories.createCoreController(UID, () => ({
         UID,
         combineFilters(filters),
         ctx.query,
-        [],
+        ['imagen'],
         ['nombre', 'ciudad', 'activo', 'createdAt', 'updatedAt'],
       );
     } catch (error) {
@@ -51,6 +53,7 @@ export default factories.createCoreController(UID, () => ({
       const data = await (getStrapi() as any).documents(UID).findOne({
         documentId: ctx.params.documentId,
         status: parseStatus(ctx.query),
+        populate: ['imagen'],
       });
       if (!data) return ctx.notFound('Sucursal no encontrada.');
       ctx.body = { data };
@@ -68,6 +71,10 @@ export default factories.createCoreController(UID, () => ({
     } catch (error) {
       return ctx.badRequest((error as Error).message);
     }
+  },
+
+  async adminUploadMedia(ctx: any) {
+    return uploadCatalogImages(ctx, 1);
   },
 
   async adminUpdate(ctx: any) {

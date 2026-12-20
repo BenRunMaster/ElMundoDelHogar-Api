@@ -2,6 +2,15 @@ export default {
   routes: [
     {
       method: 'GET',
+      path: '/panel/me',
+      handler: 'usuario.me',
+      config: {
+        auth: { scope: ['api::usuario.usuario.me'] },
+        policies: ['global::panel-interno'],
+      },
+    },
+    {
+      method: 'GET',
       path: '/admin/usuarios',
       handler: 'usuario.find',
       config: {

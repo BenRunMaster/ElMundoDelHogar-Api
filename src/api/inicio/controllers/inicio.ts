@@ -59,8 +59,8 @@ export default {
         sort: 'fechaInicio:asc', start: 0, limit: limits.promociones, populate: ['imagen'],
       }),
       strapi.documents('api::sucursal.sucursal').findMany({
-        status: 'published', filters: { activo: { $eq: true } }, sort: 'nombre:asc',
-        start: 0, limit: limits.sucursales,
+        status: 'published', filters: { activo: { $eq: true } }, sort: ['orden:asc', 'nombre:asc'],
+        start: 0, limit: limits.sucursales, populate: ['imagen'],
       }),
     ]);
 

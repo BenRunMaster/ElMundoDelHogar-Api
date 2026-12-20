@@ -59,21 +59,35 @@ export function validateBranch(data: Record<string, any>) {
     ['nombre', 'nombre', 160],
     ['ciudad', 'ciudad', 120],
     ['telefono', 'telefono', 40],
-    ['diasAtencion', 'diasAtencion', 120],
   ] as const) {
     if (typeof data[field] !== 'string' || !data[field].trim() || data[field].trim().length > max) {
       throw new Error(`${label} es obligatorio y no puede superar ${max} caracteres.`);
     }
     data[field] = data[field].trim();
   }
+  if (data.diasAtencion !== undefined && data.diasAtencion !== null && data.diasAtencion !== '') {
+    if (typeof data.diasAtencion !== 'string' || data.diasAtencion.trim().length > 120) {
+      throw new Error('diasAtencion no puede superar 120 caracteres.');
+    }
+    data.diasAtencion = data.diasAtencion.trim();
+  } else {
+    delete data.diasAtencion;
+  }
   if (typeof data.direccion !== 'string' || !data.direccion.trim()) {
     throw new Error('direccion es obligatoria.');
   }
   const timePattern = /^(([01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d)(?:\.(\d{3}))?)?$/;
   const validTime = (value: unknown) => typeof value === 'string' && timePattern.test(value);
-  if (!validTime(data.horaApertura) || !validTime(data.horaCierre)) {
+  const hasOpening = data.horaApertura !== undefined && data.horaApertura !== null && data.horaApertura !== '';
+  const hasClosing = data.horaCierre !== undefined && data.horaCierre !== null && data.horaCierre !== '';
+  if (hasOpening !== hasClosing) throw new Error('horaApertura y horaCierre deben enviarse juntas.');
+  if (!hasOpening) {
+    delete data.horaApertura;
+    delete data.horaCierre;
+  } else if (!validTime(data.horaApertura) || !validTime(data.horaCierre)) {
     throw new Error('horaApertura y horaCierre deben usar el formato HH:mm o HH:mm:ss.');
   }
+  if (hasOpening && hasClosing) {
   const normalizeTime = (value: string) => {
     const match = value.match(timePattern)!;
     return `${match[1]}:${match[3] ?? '00'}.${match[4] ?? '000'}`;
@@ -86,6 +100,11 @@ export function validateBranch(data: Record<string, any>) {
   };
   if (toSeconds(data.horaCierre) <= toSeconds(data.horaApertura)) {
     throw new Error('horaCierre debe ser posterior a horaApertura.');
+  }
+  }
+
+  if (data.orden !== undefined && (!Number.isInteger(Number(data.orden)) || Number(data.orden) < 0)) {
+    throw new Error('orden debe ser un entero igual o mayor que cero.');
   }
 
   const hasLatitude = data.latitud !== undefined && data.latitud !== null && data.latitud !== '';

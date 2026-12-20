@@ -7,8 +7,16 @@ export interface CatalogoCaracteristica extends Struct.ComponentSchema {
     displayName: 'Caracter\u00EDstica';
   };
   attributes: {
-    nombre: Schema.Attribute.String & Schema.Attribute.Required;
-    valor: Schema.Attribute.String & Schema.Attribute.Required;
+    nombre: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    valor: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
   };
 }
 

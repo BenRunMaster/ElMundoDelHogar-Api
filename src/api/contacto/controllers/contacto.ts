@@ -44,7 +44,34 @@ export default {
     if (correo.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return ctx.badRequest('correo debe ser válido.');
     if (mensaje.length < 10 || mensaje.length > 5000) return ctx.badRequest('mensaje debe tener entre 10 y 5000 caracteres.');
 
-    const saved = await (getStrapi() as any).db.query(UID).create({ data: { nombre, correo, mensaje, estado: 'nuevo' } });
+    const strapi = getStrapi() as any;
+    await strapi.db.query(UID).create({ data: { nombre, correo, mensaje, estado: 'nuevo' } });
+
+    const businessRecords = await strapi.documents('api::informacion-negocio.informacion-negocio').findMany({
+      status: 'published', fields: ['correoContacto'], limit: 1,
+    });
+    const recipient = businessRecords[0]?.correoContacto || process.env.CONTACT_INBOX_EMAIL;
+    if (!recipient) {
+      strapi.log.error('No hay un correo receptor configurado para los mensajes del formulario de contacto.');
+      ctx.status = 503;
+      ctx.body = { error: { status: 503, name: 'ServiceUnavailableError', message: 'El formulario no está disponible temporalmente. Inténtalo más tarde.' } };
+      return;
+    }
+
+    try {
+      await strapi.plugin('email').service('email').send({
+        to: recipient,
+        replyTo: correo,
+        subject: 'Nuevo mensaje desde el sitio web',
+        text: `Nombre: ${nombre}\nCorreo: ${correo}\n\nMensaje:\n${mensaje}`,
+      });
+    } catch (error) {
+      strapi.log.error('No se pudo enviar un mensaje del formulario de contacto por correo.', error);
+      ctx.status = 503;
+      ctx.body = { error: { status: 503, name: 'ServiceUnavailableError', message: 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo más tarde.' } };
+      return;
+    }
+
     ctx.status = 202;
     ctx.body = { data: { ok: true, recibido: true } };
   },
