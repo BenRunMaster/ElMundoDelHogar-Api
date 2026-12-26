@@ -9,10 +9,16 @@ async function findVersion(status: 'draft' | 'published') {
 }
 
 function validateBusiness(data: Record<string, any>) {
+  if (data.valores != null && (!Array.isArray(data.valores) || data.valores.length !== 4 ||
+    data.valores.some((item: any) => typeof item?.titulo !== 'string' || !item.titulo.trim() ||
+      item.titulo.length > 80 || typeof item.descripcion !== 'string' ||
+      !item.descripcion.trim() || item.descripcion.length > 200))) {
+    throw new Error('Completá el título y la descripción de los cuatro valores.');
+  }
   for (const [field, label, max] of [
     ['nombre', 'nombre', 160], ['descripcion', 'descripcion', 3000],
     ['telefono', 'telefono', 40], ['correoContacto', 'correoContacto', 160],
-    ['direccion', 'direccion', 1000], ['horarioAtencion', 'horarioAtencion', 200],
+    ['direccion', 'direccion', 1000],
     ['textoPrincipal', 'textoPrincipal', 300], ['textoSecundario', 'textoSecundario', 3000],
   ] as const) {
     if (typeof data[field] !== 'string' || !data[field].trim() || data[field].trim().length > max) {
@@ -54,9 +60,10 @@ export default {
       const docs = (getStrapi() as any).documents(UID);
       const current = await findVersion('draft') ?? await findVersion('published');
       validateBusiness({ ...(current ?? {}), ...data });
+      const status = ctx.query.status === 'published' ? 'published' : 'draft';
       const result = current
-        ? await docs.update({ documentId: current.documentId, data, status: 'draft' })
-        : await docs.create({ data, status: 'draft' });
+        ? await docs.update({ documentId: current.documentId, data, status })
+        : await docs.create({ data, status });
       ctx.body = { data: result };
     } catch (error) {
       return ctx.badRequest((error as Error).message);

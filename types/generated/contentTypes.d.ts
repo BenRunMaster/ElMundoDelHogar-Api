@@ -536,13 +536,17 @@ export interface ApiBannerBanner extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    descripcion: Schema.Attribute.Text;
+    descripcion: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 400;
+      }>;
+    diseno: Schema.Attribute.JSON;
     enlaceDestino: Schema.Attribute.String &
-      Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 500;
       }>;
     imagen: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
+    imagenMovil: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -668,6 +672,10 @@ export interface ApiInformacionNegocioInformacionNegocio
     draftAndPublish: true;
   };
   attributes: {
+    ciudad: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
     correoContacto: Schema.Attribute.Email &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -691,7 +699,6 @@ export interface ApiInformacionNegocioInformacionNegocio
         maxLength: 200;
       }>;
     horarioAtencion: Schema.Attribute.String &
-      Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 200;
       }>;
@@ -728,6 +735,7 @@ export interface ApiInformacionNegocioInformacionNegocio
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    valores: Schema.Attribute.JSON;
     whatsapp: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 40;
@@ -914,6 +922,10 @@ export interface ApiSucursalSucursal extends Struct.CollectionTypeSchema {
         maxLength: 120;
       }>;
     direccion: Schema.Attribute.Text & Schema.Attribute.Required;
+    googleMapsUrl: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 4096;
+      }>;
     horaApertura: Schema.Attribute.Time;
     horaCierre: Schema.Attribute.Time;
     imagen: Schema.Attribute.Media<'images'>;
@@ -1435,6 +1447,8 @@ export interface PluginUsersPermissionsUser
       Schema.Attribute.SetMinMaxLength<{
         minLength: 6;
       }>;
+    invitationExpiresAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    invitationHash: Schema.Attribute.String & Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

@@ -33,8 +33,8 @@ export default {
     const today = todayInElSalvador();
     const [banners, categorias, productos, marcas, promociones, sucursales] = await Promise.all([
       strapi.documents('api::banner.banner').findMany({
-        status: 'published', filters: { activo: { $eq: true } }, sort: 'ordenVisualizacion:asc',
-        start: 0, limit: limits.banners, populate: ['imagen'],
+        status: 'published', filters: { activo: { $eq: true } }, sort: ['ordenVisualizacion:asc','documentId:asc'],
+        start: 0, limit: limits.banners, populate: ['imagen','imagenMovil'],
       }),
       strapi.documents('api::categoria.categoria').findMany({
         status: 'published', filters: { activo: { $eq: true } }, sort: 'nombre:asc',

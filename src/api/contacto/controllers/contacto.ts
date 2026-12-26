@@ -1,3 +1,4 @@
+import { contactEmail } from '../../../utils/panel-email';
 import { getStrapi } from '../../../utils/catalog-admin';
 import { unwrapData } from '../../../utils/business-content';
 
@@ -62,6 +63,7 @@ export default {
       await strapi.plugin('email').service('email').send({
         to: recipient,
         replyTo: correo,
+        html: contactEmail(nombre, correo, mensaje),
         subject: 'Nuevo mensaje desde el sitio web',
         text: `Nombre: ${nombre}\nCorreo: ${correo}\n\nMensaje:\n${mensaje}`,
       });

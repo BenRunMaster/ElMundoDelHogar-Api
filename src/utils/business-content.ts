@@ -1,3 +1,6 @@
+import { validateDesign } from './banner-design';
+import { isGoogleMapsUrl } from './google-maps';
+
 export function unwrapData(ctx: any): Record<string, any> {
   const input = (ctx.request.body ?? {}) as Record<string, any>;
   return input.data && typeof input.data === 'object' && !Array.isArray(input.data)
@@ -38,23 +41,16 @@ export function validateBanner(data: Record<string, any>) {
     throw new Error('titulo es obligatorio y debe tener entre 2 y 200 caracteres.');
   }
   data.titulo = data.titulo.trim();
-  const target = data.enlaceDestino;
-  if (typeof target !== 'string' || target.length > 500) throw new Error('enlaceDestino es obligatorio.');
-  const internalPath = target.startsWith('/') && !target.startsWith('//');
-  let secureExternalUrl = false;
-  try {
-    const parsed = new URL(target);
-    secureExternalUrl = ['https:', 'http:'].includes(parsed.protocol);
-  } catch { /* A non-URL destination must be a local path. */ }
-  if (!internalPath && !secureExternalUrl) {
-    throw new Error('enlaceDestino debe ser una ruta local o una URL HTTP/HTTPS válida.');
-  }
+  validateDesign(data.diseno, data.enlaceDestino);
   if (!Number.isInteger(Number(data.ordenVisualizacion)) || Number(data.ordenVisualizacion) < 0) {
     throw new Error('ordenVisualizacion debe ser un entero igual o mayor que cero.');
   }
 }
 
 export function validateBranch(data: Record<string, any>) {
+  if (data.googleMapsUrl != null && data.googleMapsUrl !== '' && !isGoogleMapsUrl(data.googleMapsUrl)) {
+    throw new Error('Ingresá un enlace válido de Google Maps con https://.');
+  }
   for (const [field, label, max] of [
     ['nombre', 'nombre', 160],
     ['ciudad', 'ciudad', 120],

@@ -16,11 +16,11 @@ function populateImage(ctx: any) {
   const requested = ctx.query.populate;
   if (requested === '*') return;
   if (typeof requested === 'string') {
-    ctx.query.populate = [requested, 'imagen'];
+    ctx.query.populate = [requested, 'imagen', 'imagenMovil'];
   } else {
     ctx.query.populate = {
       ...(requested && typeof requested === 'object' && !Array.isArray(requested) ? requested : {}),
-      imagen: true,
+      imagen: true, imagenMovil: true,
     };
   }
 }
@@ -53,7 +53,7 @@ export default factories.createCoreController(UID, () => ({
         UID,
         combineFilters(filters),
         ctx.query,
-        ['imagen'],
+        ['imagen', 'imagenMovil'],
         ['ordenVisualizacion', 'titulo', 'activo', 'createdAt', 'updatedAt'],
       );
     } catch (error) {
@@ -66,7 +66,7 @@ export default factories.createCoreController(UID, () => ({
       const data = await (getStrapi() as any).documents(UID).findOne({
         documentId: ctx.params.documentId,
         status: parseStatus(ctx.query),
-        populate: ['imagen'],
+        populate: ['imagen', 'imagenMovil'],
       });
       if (!data) return ctx.notFound('Banner no encontrado.');
       ctx.body = { data };
@@ -79,7 +79,7 @@ export default factories.createCoreController(UID, () => ({
     const data = unwrapData(ctx);
     try {
       validateBanner(data);
-      const document = await (getStrapi() as any).documents(UID).create({ data, status: 'draft' });
+      const document = await (getStrapi() as any).documents(UID).create({ data, status: 'published' });
       ctx.created({ data: document });
     } catch (error) {
       return ctx.badRequest((error as Error).message);
@@ -95,7 +95,7 @@ export default factories.createCoreController(UID, () => ({
       const document = await (getStrapi() as any).documents(UID).update({
         documentId: ctx.params.documentId,
         data,
-        status: 'draft',
+        status: 'published',
       });
       ctx.body = { data: document };
     } catch (error) {
@@ -122,6 +122,6 @@ export default factories.createCoreController(UID, () => ({
   },
 
   async adminUploadMedia(ctx: any) {
-    return uploadCatalogImages(ctx, 1);
+    return uploadCatalogImages(ctx, 2);
   },
 }));

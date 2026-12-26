@@ -2,6 +2,34 @@
 
 API del catálogo de la tienda, construida con Strapi 5.52.3 y TypeScript. El proyecto Strapi existente vive en la raíz del repositorio y usa PostgreSQL, según la configuración local ya existente.
 
+## Superadministrador del panel y entrega del proyecto
+
+El panel web tiene un único titular protegido. Strapi guarda el identificador estable de su cuenta en la base de datos (Core Store, clave `panel-owner-document-id`). La cuenta pertenece al rol `panel-admin`. La protección se aplica en el panel y sus rutas de API. El acceso técnico a Strapi, al servidor y a PostgreSQL se administra por separado.
+
+### Entrega normal
+
+1. En **Panel → Usuarios**, invitá al responsable con una dirección institucional y rol **Administrador**. En producción configurá SMTP y la dirección HTTPS de la web en `PANEL_RESET_PASSWORD_URL`. Mailpit sirve para pruebas locales.
+2. El destinatario debe aceptar el enlace, crear su propia contraseña e iniciar sesión. Confirmá su identidad y dirección antes de continuar.
+3. Desde la cuenta titular, abrí **⋮ → Transferir control** en la fila del nuevo administrador. Escribí su correo y confirmá. Los editores y las cuentas pendientes o deshabilitadas no pueden recibir el control.
+4. El nuevo titular debe actualizar la página y comprobar la etiqueta **Superadministrador**. El anterior conserva acceso de administrador normal hasta que lo deshabiliten, lo eliminen o le cambien el rol.
+5. Entregá por separado las cuentas técnicas de Strapi, alojamiento, base de datos y correo. Retirá los accesos salientes y rotá los secretos correspondientes. No compartas contraseñas personales.
+
+### Primera configuración o recuperación técnica
+
+En el servidor de la API, con la configuración de la base correcta y la versión actual compilada (`npm run build`), seleccioná una cuenta del panel activa y confirmada con rol Administrador. En una instalación vacía primero provisioná esa cuenta en Users & Permissions de Strapi con el rol del panel Admin. Usá el correo real en lugar del ejemplo.
+
+```sh
+npm run panel:owner -- responsable@example.com
+```
+
+Si ya existe otro titular, el comando se detiene. Para una pérdida de acceso, el operador autorizado del servidor puede reasignar el control tras verificar la identidad del destinatario y respaldar la base.
+
+```sh
+npm run panel:owner -- responsable@example.com --recover
+```
+
+Esta operación no cambia las contraseñas. Revisá y deshabilitá la cuenta anterior si corresponde. Evitá borrar o modificar directamente al titular en Strapi o PostgreSQL, ya que esos accesos técnicos están fuera de la protección del panel.
+
 ## Requisitos
 
 - Node.js 20 a 26 (probado durante el desarrollo con Node 24).

@@ -54,7 +54,7 @@ export async function listDocuments(
 ) {
   const { page, pageSize, start, limit } = parsePage(query);
   const status = parseStatus(query);
-  const sort = typeof query.sort === 'string' ? query.sort : 'nombre:asc';
+  const sort = typeof query.sort === 'string' ? query.sort : allowedSortFields[0] + ':asc';
   const sortFields = allowedSortFields;
   const [field, direction = 'asc'] = sort.split(':');
   if (!sortFields.includes(field) || !['asc', 'desc'].includes(direction)) {

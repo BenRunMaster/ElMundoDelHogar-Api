@@ -66,7 +66,7 @@ export default factories.createCoreController(UID, () => ({
     const data = unwrapData(ctx);
     try {
       validateBranch(data);
-      const document = await (getStrapi() as any).documents(UID).create({ data, status: 'draft' });
+      const document = await (getStrapi() as any).documents(UID).create({ data, status: 'published' });
       ctx.created({ data: document });
     } catch (error) {
       return ctx.badRequest((error as Error).message);
@@ -86,7 +86,7 @@ export default factories.createCoreController(UID, () => ({
       const document = await (getStrapi() as any).documents(UID).update({
         documentId: ctx.params.documentId,
         data,
-        status: 'draft',
+        status: 'published',
       });
       ctx.body = { data: document };
     } catch (error) {

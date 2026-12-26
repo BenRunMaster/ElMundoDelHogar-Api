@@ -9,6 +9,7 @@
     "deploy": "strapi deploy",
     "dev": "strapi develop",
     "develop": "strapi develop",
+    "panel:owner": "node scripts/panel-owner.cjs",
     "seed:examples": "node scripts/seed-examples.mjs",
     "verify:catalog": "node scripts/verify-catalog.mjs",
     "seed:branches": "node scripts/import-branches.mjs",

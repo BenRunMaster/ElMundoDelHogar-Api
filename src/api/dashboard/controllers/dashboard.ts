@@ -19,12 +19,17 @@ function actorRole(ctx: any) {
   return role === 'panel-admin' || role === 'panel-editor';
 }
 
+function canSee(ctx: any, key: string) {
+  const user = ctx.state.user;
+  return user.role.type === 'panel-admin' || (key !== 'usuarios' && user.permisos?.[key] === true);
+}
+
 export default {
   async resumen(ctx: any) {
     if (!actorRole(ctx)) return ctx.unauthorized('Iniciá sesión con una cuenta del panel.');
     const strapi = getStrapi() as any;
     const today = todayInElSalvador();
-    const counts = await Promise.all(Object.entries(MODULE_UIDS).map(async ([key, uid]) => {
+    const counts = await Promise.all(Object.entries(MODULE_UIDS).filter(([key]) => canSee(ctx, key)).map(async ([key, uid]) => {
       const filters: Record<string, unknown> = { activo: { $eq: true } };
       if (key === 'promociones') {
         filters.fechaInicio = { $lte: today };
@@ -33,9 +38,9 @@ export default {
       const total = await strapi.documents(uid).count({ status: 'published', filters });
       return [key, total] as const;
     }));
-    const usuariosActivos = await strapi.db.query('plugin::users-permissions.user').count({
+    const usuariosActivos = canSee(ctx, 'usuarios') ? await strapi.db.query('plugin::users-permissions.user').count({
       where: { blocked: false, role: { type: { $in: ['panel-admin', 'panel-editor'] } } },
-    });
+    }) : undefined;
     ctx.body = { data: { ...Object.fromEntries(counts), usuariosActivos } };
   },
 
@@ -46,9 +51,14 @@ export default {
     if (!Number.isInteger(page) || page < 1) return ctx.badRequest('page debe ser un entero positivo.');
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return ctx.badRequest('pageSize debe estar entre 1 y 100.');
     const where: Record<string, unknown> = {};
+    if (!canSee(ctx, 'usuarios')) {
+      const keys = [...Object.keys(MODULE_UIDS), 'informacionNegocio'].filter(key => canSee(ctx, key));
+      where.modulo = { $in: keys };
+    }
     if (typeof ctx.query.modulo === 'string') {
       const allowed = ['productos', 'categorias', 'marcas', 'promociones', 'banners', 'sucursales', 'informacionNegocio', 'contactos', 'usuarios'];
       if (!allowed.includes(ctx.query.modulo)) return ctx.badRequest('modulo no válido.');
+      if (!canSee(ctx, ctx.query.modulo)) return ctx.forbidden('Sección no autorizada.');
       where.modulo = ctx.query.modulo;
     }
     if (typeof ctx.query.accion === 'string') {

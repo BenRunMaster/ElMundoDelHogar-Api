@@ -11,9 +11,11 @@
   "pluginOptions": {},
   "attributes": {
     "titulo": { "type": "string", "required": true, "minLength": 2, "maxLength": 200 },
-    "descripcion": { "type": "text" },
+    "descripcion": { "type": "text", "maxLength": 400 },
     "imagen": { "type": "media", "multiple": false, "allowedTypes": ["images"], "required": true },
-    "enlaceDestino": { "type": "string", "required": true, "maxLength": 500 },
+    "imagenMovil": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
+    "diseno": { "type": "json" },
+    "enlaceDestino": { "type": "string", "maxLength": 500 },
     "ordenVisualizacion": { "type": "integer", "required": true, "default": 0, "min": 0 },
     "activo": { "type": "boolean", "default": true }
   }

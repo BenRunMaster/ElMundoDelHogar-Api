@@ -19,6 +19,7 @@
     "horaCierre": { "type": "time" },
     "orden": { "type": "integer", "default": 0, "min": 0 },
     "imagen": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
+    "googleMapsUrl": { "type": "text", "maxLength": 4096 },
     "latitud": { "type": "decimal", "min": -90, "max": 90 },
     "longitud": { "type": "decimal", "min": -180, "max": 180 },
     "activo": { "type": "boolean", "default": true }

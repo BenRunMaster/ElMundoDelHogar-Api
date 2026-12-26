@@ -1,3 +1,4 @@
+import { accountEmail, configureEmailLogo } from './utils/panel-email';
 import type { Core } from '@strapi/strapi';
 
 const PANEL_ROLES = [
@@ -28,6 +29,7 @@ async function ensurePanelRoles(strapi: Core.Strapi) {
     'api::usuario.usuario.find',
     'api::usuario.usuario.create',
     'api::usuario.usuario.update',
+    'api::usuario.usuario.remove',
   ];
   const catalogActions = [
     'api::producto.producto.adminFind',
@@ -154,6 +156,26 @@ export default {
           : {}),
       },
     });
+
+    configureEmailLogo(strapi);
+    const emails = await pluginStore.get({ key: 'email' }) as {
+      reset_password?: { options?: { message?: string; object?: string; from?: { name: string; email: string } } };
+    } | null;
+    const reset = emails?.reset_password?.options;
+    // Leave independently customized templates and sender addresses intact.
+    if (reset && (reset.message?.includes('We heard that you lost your password') ||
+      reset.message?.includes('<!-- emdh-reset -->'))) {
+      const mail = accountEmail('reset', '<%= URL %>?code=<%= TOKEN %>');
+      const message = '<!-- emdh-reset -->' + mail.html;
+      if (reset.message !== message || reset.object !== mail.subject) {
+        reset.message = message;
+        reset.object = mail.subject;
+        if (reset.from?.email === 'no-reply@strapi.io') {
+          reset.from = { name: 'El Mundo del Hogar', email: process.env.EMAIL_DEFAULT_FROM || 'no-reply@localhost' };
+        }
+        await pluginStore.set({ key: 'email', value: emails });
+      }
+    }
 
     await ensurePanelRoles(strapi);
   },
